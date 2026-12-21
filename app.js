@@ -73,7 +73,18 @@
       }
     });
   }
-  window.__fhGoogle = {script: {run: runner(null, null)}}; // the Hub page (in the frame below) uses this as google.script.run
+  // the Hub page (in the frame below) uses this as google.script.*
+  function urlParams() {
+    var p = {}, ps = {};
+    new URLSearchParams(location.search).forEach(function (v, k) { if (!(k in p)) p[k] = v; (ps[k] = ps[k] || []).push(v); });
+    return {parameter: p, parameters: ps, hash: location.hash.replace(/^#/, '')};
+  }
+  window.__fhGoogle = {script: {
+    run: runner(null, null),
+    url: {getLocation: function (cb) { setTimeout(function () { cb(urlParams()); }, 0); }},
+    history: {push: function () {}, replace: function () {}, setChangeHandler: function () {}},
+    host: {close: function () {}, setHeight: function () {}, setWidth: function () {}, origin: location.origin, editor: {focus: function () {}}}
+  }};
 
   // ---------- send the queue
   var flushing = false;
