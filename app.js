@@ -73,7 +73,7 @@
       }
     });
   }
-  window.google = {script: {run: runner(null, null)}};
+  window.__fhGoogle = {script: {run: runner(null, null)}}; // the Hub page (in the frame below) uses this as google.script.run
 
   // ---------- send the queue
   var flushing = false;
@@ -119,19 +119,19 @@
   setInterval(flush, 60000);
 
   // ---------- load the Hub page
+  // The Hub page runs in a full-screen frame of this same site (it starts exactly as it does inside Apps Script).
   function boot(html) {
-    document.open(); document.write(html); document.close();
-    var head = document.head || document.getElementsByTagName('head')[0];
-    if (head) {
-      [['link', {rel: 'manifest', href: 'manifest.json'}], ['meta', {name: 'theme-color', content: '#E86A17'}],
-       ['link', {rel: 'icon', href: 'icon-192.png'}], ['link', {rel: 'apple-touch-icon', href: 'icon-192.png'}]].forEach(function (x) {
-        var el = document.createElement(x[0]); Object.keys(x[1]).forEach(function (k) { el.setAttribute(k, x[1][k]); }); head.appendChild(el);
-      });
-      if (!document.querySelector('meta[name=viewport]')) {
-        var v = document.createElement('meta'); v.name = 'viewport'; v.content = 'width=device-width, initial-scale=1, maximum-scale=1'; head.appendChild(v);
-      }
-    }
-    document.title = 'Foreman Hub';
+    var inject = '<script>window.google = parent.__fhGoogle;<\/script>';
+    html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (m) { return m + inject; }) : inject + html;
+    if (!/name=["']?viewport/i.test(html)) html = html.replace(inject, inject + '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">');
+    var f = document.createElement('iframe');
+    f.title = 'Foreman Hub';
+    f.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;border:0;background:#F4F5F7';
+    f.srcdoc = html;
+    var bootEl = document.getElementById('boot');
+    if (bootEl) bootEl.remove();
+    document.body.style.margin = '0';
+    document.body.appendChild(f);
     setTimeout(function () { badge(); flush(); }, 1500);
   }
   function msg(t) { var m = document.getElementById('bootMsg'); if (m) m.textContent = t; }
