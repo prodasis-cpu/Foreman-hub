@@ -86,6 +86,37 @@
     host: {close: function () {}, setHeight: function () {}, setWidth: function () {}, origin: location.origin, editor: {focus: function () {}}}
   }};
 
+  // ---------- phone notifications (Firebase Cloud Messaging) · the Hub calls parent.fhPush.enable(token)
+  // This config is public by design (it only identifies the Firebase project); sending needs the owner's Google sign-in on the server.
+  var FB = {apiKey: 'AIzaSyCKwsrn79na4SQmB38koXJnWBIucofy4j8', authDomain: 'foreman-hub-30daf.firebaseapp.com', projectId: 'foreman-hub-30daf',
+    storageBucket: 'foreman-hub-30daf.firebasestorage.app', messagingSenderId: '180921932091', appId: '1:180921932091:web:8a86d203d725a8ce8fff1e'};
+  var VAPID = 'BB4RVPogodW7rliwrMFh-uhiIFv5azrek6GRw-dhfOaN4CVsRBEfpQUq65ub7SiMdYDqKMmErc6AH9ckyOTH2So';
+  var FB_JS = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  function loadScript(src) {
+    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('Could not load ' + src)); }; document.head.appendChild(s); });
+  }
+  var fbReady = null;
+  function fbMessaging() {
+    if (!fbReady) fbReady = loadScript(FB_JS + 'firebase-app-compat.js').then(function () { return loadScript(FB_JS + 'firebase-messaging-compat.js'); })
+      .then(function () { if (!firebase.apps.length) firebase.initializeApp(FB); return firebase.messaging(); });
+    return fbReady;
+  }
+  window.fhPush = {
+    enable: function (sessionToken) {
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window))
+        return Promise.reject(new Error('This phone cannot get notifications here. On iPhone: Share → Add to Home Screen, then open the app from the Home Screen.'));
+      return Notification.requestPermission().then(function (p) {
+        if (p !== 'granted') throw new Error('Notifications were not allowed');
+        return Promise.all([fbMessaging(), navigator.serviceWorker.ready]);
+      }).then(function (a) {
+        return a[0].getToken({vapidKey: VAPID, serviceWorkerRegistration: a[1]});
+      }).then(function (t) {
+        if (!t) throw new Error('No phone token');
+        return post('savePushToken', [sessionToken, t, navigator.userAgent]);
+      });
+    }
+  };
+
   // ---------- send the queue
   var flushing = false;
   function flush() {
